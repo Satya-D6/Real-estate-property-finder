@@ -1,0 +1,34 @@
+# Test environment
+FROM node:18-alpine
+
+WORKDIR /app
+
+# Install required packages including puppeteer dependencies
+RUN apk add --no-cache \
+    chromium \
+    chromium-chromedriver \
+    nss \
+    freetype \
+    harfbuzz \
+    ca-certificates \
+    ttf-dejavu \
+    curl
+
+# Copy package files
+COPY package*.json ./
+
+# Install dependencies
+RUN npm install
+
+# Copy test files and source code
+COPY tests ./tests
+COPY src ./src
+COPY jest.config.js ./
+
+# Set environment variable for Puppeteer
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
+ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+ENV NODE_ENV=test
+
+# Run tests
+CMD ["npm", "run", "test:integration"]

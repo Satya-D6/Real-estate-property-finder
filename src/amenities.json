@@ -1,0 +1,98 @@
+[
+  {
+    "id": "amenity-1",
+    "name": "Whole Foods Market",
+    "type": "Grocery",
+    "latitude": 37.7749,
+    "longitude": -122.4194,
+    "city": "San Francisco"
+  },
+  {
+    "id": "amenity-2",
+    "name": "Golden Gate Park",
+    "type": "Park",
+    "latitude": 37.7694,
+    "longitude": -122.4862,
+    "city": "San Francisco"
+  },
+  {
+    "id": "amenity-3",
+    "name": "UCSF Medical Center",
+    "type": "Hospital",
+    "latitude": 37.7626,
+    "longitude": -122.4549,
+    "city": "San Francisco"
+  },
+  {
+    "id": "amenity-4",
+    "name": "Ferry Building Marketplace",
+    "type": "Shopping",
+    "latitude": 37.7857,
+    "longitude": -122.3950,
+    "city": "San Francisco"
+  },
+  {
+    "id": "amenity-5",
+    "name": "Griffith Observatory",
+    "type": "Landmark",
+    "latitude": 34.1189,
+    "longitude": -118.3030,
+    "city": "Los Angeles"
+  },
+  {
+    "id": "amenity-6",
+    "name": "Santa Monica Pier",
+    "type": "Landmark",
+    "latitude": 34.0095,
+    "longitude": -118.4965,
+    "city": "Los Angeles"
+  },
+  {
+    "id": "amenity-7",
+    "name": "The Grove Shopping Center",
+    "type": "Shopping",
+    "latitude": 34.0764,
+    "longitude": -118.3617,
+    "city": "Los Angeles"
+  },
+  {
+    "id": "amenity-8",
+    "name": "Cedars-Sinai Medical Center",
+    "type": "Hospital",
+    "latitude": 34.0689,
+    "longitude": -118.3793,
+    "city": "Los Angeles"
+  },
+  {
+    "id": "amenity-9",
+    "name": "Central Park",
+    "type": "Park",
+    "latitude": 40.7829,
+    "longitude": -73.9654,
+    "city": "New York"
+  },
+  {
+    "id": "amenity-10",
+    "name": "The Metropolitan Museum of Art",
+    "type": "Museum",
+    "latitude": 40.7813,
+    "longitude": -73.9740,
+    "city": "New York"
+  },
+  {
+    "id": "amenity-11",
+    "name": "Grand Central Terminal",
+    "type": "Transit",
+    "latitude": 40.7527,
+    "longitude": -73.9772,
+    "city": "New York"
+  },
+  {
+    "id": "amenity-12",
+    "name": "NewYork-Presbyterian Hospital",
+    "type": "Hospital",
+    "latitude": 40.8089,
+    "longitude": -73.9590,
+    "city": "New York"
+  }
+]

@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  app:
+    build: .
+    container_name: property-finder-app
+    ports:
+      - "3006:3006"
+    environment:
+      - NODE_ENV=development
+      - MAPBOX_ACCESS_TOKEN=${MAPBOX_ACCESS_TOKEN:-pk.test.mock-token-for-testing-purposes}
+      - MAPBOX_STYLE=${MAPBOX_STYLE:-mapbox://styles/mapbox/streets-v11}
+      - PORT=3006
+    volumes:
+      - ./src:/app/src
+      - ./public:/app/public
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3006/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - property-finder-network
+
+  puppeteer-integration-tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    container_name: property-finder-tests
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      - NODE_ENV=test
+      - APP_URL=http://app:3006
+      - TEST_TIMEOUT=30000
+      - PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+      - PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
+    volumes:
+      - ./test-results:/app/test-results
+      - ./tests:/app/tests
+    networks:
+      - property-finder-network
+    command: npm run test:integration
+
+networks:
+  property-finder-network:
+    driver: bridge

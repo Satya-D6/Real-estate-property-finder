@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Property Finder - Real Estate Search with Mapbox</title>
+  <link href='https://api.mapbox.com/mapbox-gl-js/v3.0.0/mapbox-gl.css' rel='stylesheet' />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f5f5f5;
+      color: #333;
+    }
+
+    #root {
+      min-height: 100vh;
+    }
+
+    .properties-page {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    .navbar {
+      background-color: #2196F3;
+      color: white;
+      padding: 15px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .navbar h1 {
+      font-size: 24px;
+    }
+
+    .nav-buttons {
+      display: flex;
+      gap: 10px;
+    }
+
+    .nav-buttons button {
+      padding: 8px 15px;
+      background-color: rgba(255,255,255,0.2);
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+
+    .nav-buttons button:hover {
+      background-color: rgba(255,255,255,0.3);
+    }
+
+    .filters {
+      background-color: white;
+      padding: 20px;
+      border-bottom: 1px solid #ddd;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      overflow-y: auto;
+      max-height: 200px;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .filter-group label {
+      font-weight: 600;
+      margin-bottom: 5px;
+      font-size: 12px;
+      color: #666;
+    }
+
+    .filter-group input,
+    .filter-group select {
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+
+    .autocomplete-dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: white;
+      border: 1px solid #ddd;
+      border-top: none;
+      border-radius: 0 0 4px 4px;
+      z-index: 10;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+
+    .autocomplete-item {
+      padding: 10px;
+      cursor: pointer;
+      border-bottom: 1px solid #eee;
+      transition: background-color 0.2s;
+    }
+
+    .autocomplete-item:hover {
+      background-color: #f0f0f0;
+    }
+
+    .filters button {
+      padding: 10px 15px;
+      background-color: #2196F3;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background-color 0.3s ease;
+    }
+
+    .filters button:hover {
+      background-color: #1976D2;
+    }
+
+    .results-info {
+      padding: 10px;
+      background-color: #f0f0f0;
+      border-radius: 4px;
+      font-size: 14px;
+      color: #666;
+      grid-column: span 2;
+    }
+
+    .main-content {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .map-container {
+      flex: 1;
+      background-color: #e0e0e0;
+      position: relative;
+    }
+
+    .property-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      background-color: #fafafa;
+    }
+
+    .property-list.map {
+      display: none;
+    }
+
+    @media (max-width: 768px) {
+      .property-list {
+        flex: 1;
+      }
+
+      .map-container {
+        display: none;
+      }
+    }
+
+    .property-card {
+      transition: all 0.3s ease;
+    }
+
+    .property-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transform: translateY(-2px);
+    }
+
+    .property-card.highlighted {
+      border-color: #2196F3 !important;
+      border-width: 2px !important;
+      background-color: #f0f8ff !important;
+    }
+
+    .property-detail {
+      padding: 20px;
+      max-width: 100%;
+      min-height: 100vh;
+      background-color: white;
+    }
+
+    .property-detail button {
+      padding: 10px 15px;
+      background-color: #2196F3;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .saved-searches {
+      padding: 20px;
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    .saved-searches button {
+      padding: 10px 15px;
+      background-color: #2196F3;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .marker {
+      background: #3f51b5;
+      border-radius: 50%;
+      cursor: pointer;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .marker:hover {
+      background: #2196F3;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <!-- React and ReactDOM from CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <script type="text/babel">
+    // Global marker flag for testing
+    window.mapboxMapLoaded = false;
+
+    // Haversine distance calculation
+    function toRad(deg) {
+      return deg * (Math.PI / 180);
+    }
+
+    function calculateHaversineDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371; // Earth's radius in km
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      return R * c;
+    }
+
+    function filterPropertiesByRadius(properties, centerLat, centerLon, radiusKm) {
+      return properties.filter(prop => {
+        const distance = calculateHaversineDistance(
+          centerLat, centerLon,
+          prop.latitude, prop.longitude
+        );
+        return distance <= radiusKm;
+      });
+    }
+
+    function isPointInPolygon(lat, lon, polygon) {
+      let inside = false;
+      for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+        const xi = polygon[i][1], yi = polygon[i][0];
+        const xj = polygon[j][1], yj = polygon[j][0];
+        const intersect = (yi > lon) !== (yj > lon) &&
+          lon < ((xj - xi) * (lon - yi)) / (yj - yi) + xi;
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function filterPropertiesByBoundary(properties, polygon) {
+      if (!polygon || polygon.length === 0) return properties;
+      return properties.filter(prop =>
+        isPointInPolygon(prop.latitude, prop.longitude, polygon)
+      );
+    }
+
+    function findNearbyAmenities(amenities, propLat, propLon, radiusKm = 2) {
+      return amenities
+        .map(amenity => ({
+          ...amenity,
+          distance: calculateHaversineDistance(
+            propLat, propLon,
+            amenity.latitude, amenity.longitude
+          )
+        }))
+        .filter(amenity => amenity.distance <= radiusKm)
+        .sort((a, b) => a.distance - b.distance);
+    }
+
+    // Property Card Component
+    function PropertyCard({ property, onSelect, isHighlighted }) {
+      return (
+        <div
+          data-testid={`property-card-${property.id}`}
+          className={`property-card ${isHighlighted ? 'highlighted' : ''}`}
+          onClick={() => onSelect(property)}
+          style={{
+            padding: '15px',
+            border: isHighlighted ? '3px solid #2196F3' : '1px solid #ddd',
+            borderRadius: '8px',
+            backgroundColor: isHighlighted ? '#e3f2fd' : 'white',
+            cursor: 'pointer',
+            transition: 'all 0.3s ease',
+            marginBottom: '10px'
+          }}
+        >
+          <h3 data-testid={`property-title-${property.id}`}>{property.title}</h3>
+          <p data-testid={`property-price-${property.id}`} style={{ fontSize: '18px', color: '#2196F3', fontWeight: 'bold' }}>
+            ${(property.price / 1000000).toFixed(2)}M
+          </p>
+          <p data-testid={`property-address-${property.id}`}>{property.address}, {property.city}</p>
+          <p>🛏️ {property.bedrooms} | 🚿 {property.bathrooms} | 📐 {property.sqft.toLocaleString()} sqft</p>
+          <button
+            data-testid={`save-property-${property.id}`}
+            style={{
+              padding: '8px 12px',
+              backgroundColor: '#4CAF50',
+              color: 'white',
+              border: 'none',
+              borderRadius: '4px',
+              cursor: 'pointer',
+              marginTop: '10px'
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              alert(`Saved: ${property.title}`);
+            }}
+          >
+            ♥ Save
+          </button>
+        </div>
+      );
+    }
+
+    // Property Detail Component
+    function PropertyDetail({ property, amenities, onBack }) {
+      const nearbyAmenities = findNearbyAmenities(amenities, property.latitude, property.longitude);
+
+      return (
+        <div data-testid="property-detail-container" style={{ padding: '20px', maxWidth: '900px', margin: '0 auto' }}>
+          <button
+            onClick={onBack}
+            style={{
+              padding: '8px 15px',
+              backgroundColor: '#666',
+              color: 'white',
+              border: 'none',
+              borderRadius: '4px',
+              cursor: 'pointer',
+              marginBottom: '20px'
+            }}
+          >
+            ← Back to Properties
+          </button>
+
+          <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '8px', marginBottom: '20px' }}>
+            <h1 data-testid="property-title">{property.title}</h1>
+            <p data-testid="property-price" style={{ fontSize: '24px', color: '#2196F3', fontWeight: 'bold' }}>
+              ${(property.price / 1000000).toFixed(2)}M
+            </p>
+            <p data-testid="property-full-address">
+              <strong>Address:</strong> {property.address}, {property.city}, {property.state} {property.zipcode}
+            </p>
+
+            <div style={{ marginTop: '20px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+              <div>
+                <h3>Property Details</h3>
+                <p>🛏️ <strong>Bedrooms:</strong> {property.bedrooms}</p>
+                <p>🚿 <strong>Bathrooms:</strong> {property.bathrooms}</p>
+                <p>📐 <strong>Square Feet:</strong> {property.sqft.toLocaleString()}</p>
+                <p>🏠 <strong>Type:</strong> {property.propertyType}</p>
+                <p>📅 <strong>Year Built:</strong> {property.yearBuilt}</p>
+              </div>
+              <div>
+                <h3>Coordinates</h3>
+                <p data-testid="property-coordinates">
+                  <strong>Latitude:</strong> {property.latitude}<br/>
+                  <strong>Longitude:</strong> {property.longitude}
+                </p>
+              </div>
+            </div>
+
+            <div style={{ marginTop: '20px' }}>
+              <h3>Features</h3>
+              <ul>
+                {property.features.map((feature, idx) => (
+                  <li key={idx}>{feature}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div style={{ marginTop: '20px' }}>
+              <p><strong>Description:</strong></p>
+              <p>{property.description}</p>
+            </div>
+          </div>
+
+          <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '8px' }}>
+            <h2 data-testid="nearby-amenities">📍 Nearby Amenities (within 2km)</h2>
+            {nearbyAmenities.length > 0 ? (
+              <ul>
+                {nearbyAmenities.map(amenity => (
+                  <li key={amenity.id} data-testid={`amenity-distance-${amenity.id}`}>
+                    <strong>{amenity.name}</strong> ({amenity.type}) - {amenity.distance.toFixed(2)} km away
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>No amenities within 2km</p>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // Saved Searches Component
+    function SavedSearches({ searches, onLoadSearch, onDeleteSearch, onBack }) {
+      return (
+        <div data-testid="saved-searches-container" style={{ padding: '20px', maxWidth: '900px', margin: '0 auto' }}>
+          <button
+            onClick={onBack}
+            style={{
+              padding: '8px 15px',
+              backgroundColor: '#666',
+              color: 'white',
+              border: 'none',
+              borderRadius: '4px',
+              cursor: 'pointer',
+              marginBottom: '20px'
+            }}
+          >
+            ← Back to Properties
+          </button>
+
+          <h1>Saved Searches</h1>
+
+          {searches.length === 0 ? (
+            <p data-testid="no-saved-searches" style={{ padding: '20px', backgroundColor: '#f5f5f5', borderRadius: '4px' }}>
+              No saved searches yet. Try creating one from the properties page!
+            </p>
+          ) : (
+            <div>
+              {searches.map((search, idx) => (
+                <div
+                  key={idx}
+                  data-testid={`saved-search-${idx}`}
+                  style={{
+                    padding: '15px',
+                    border: '1px solid #ddd',
+                    borderRadius: '4px',
+                    marginBottom: '10px',
+                    backgroundColor: 'white'
+                  }}
+                >
+                  <h3>Search {idx + 1}</h3>
+                  <p>Location: {search.locationSearch || 'All'}</p>
+                  <p>Radius: {search.searchRadius}km</p>
+                  <p>Price: ${search.priceMin}k - ${search.priceMax}k</p>
+                  <p>Bedrooms: {search.bedroomFilter === 0 ? 'Any' : `${search.bedroomFilter}+`}</p>
+                  <div style={{ marginTop: '10px', display: 'flex', gap: '10px' }}>
+                    <button
+                      data-testid={`load-search-${idx}`}
+                      onClick={() => onLoadSearch(search)}
+                      style={{
+                        padding: '8px 15px',
+                        backgroundColor: '#2196F3',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '4px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Load Search
+                    </button>
+                    <button
+                      data-testid={`delete-search-${idx}`}
+                      onClick={() => onDeleteSearch(idx)}
+                      style={{
+                        padding: '8px 15px',
+                        backgroundColor: '#f44336',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '4px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Main App Component
+    function App() {
+      const [properties, setProperties] = React.useState([]);
+      const [amenities, setAmenities] = React.useState([]);
+      const [filteredProperties, setFilteredProperties] = React.useState([]);
+      const [currentView, setCurrentView] = React.useState('properties'); // 'properties', 'detail', 'saved'
+      const [selectedProperty, setSelectedProperty] = React.useState(null);
+      const [mapCenter, setMapCenter] = React.useState([-122.4194, 37.7749]);
+      const [mapZoom, setMapZoom] = React.useState(10);
+      const [searchRadius, setSearchRadius] = React.useState(10);
+      const [priceMin, setPriceMin] = React.useState(400);
+      const [priceMax, setPriceMax] = React.useState(10000);
+      const [bedroomFilter, setBedroomFilter] = React.useState(0);
+      const [locationSearch, setLocationSearch] = React.useState('');
+      const [suggestions, setSuggestions] = React.useState([]);
+      const [savedSearches, setSavedSearches] = React.useState([]);
+      const [highlightedPropertyId, setHighlightedPropertyId] = React.useState(null);
+      const mapContainer = React.useRef(null);
+      const map = React.useRef(null);
+
+      // Load properties and amenities
+      React.useEffect(() => {
+        fetch('/api/properties')
+          .then(res => res.json())
+          .then(data => {
+            setProperties(data);
+            setFilteredProperties(data);
+          });
+
+        fetch('/api/amenities')
+          .then(res => res.json())
+          .then(data => setAmenities(data));
+      }, []);
+
+      // Initialize Mapbox
+      React.useEffect(() => {
+        if (!mapContainer.current) return;
+
+        mapboxgl.accessToken = 'pk.test.mock-token-for-testing-purposes';
+        map.current = new mapboxgl.Map({
+          container: mapContainer.current,
+          style: 'mapbox://styles/mapbox/streets-v11',
+          center: mapCenter,
+          zoom: mapZoom
+        });
+
+        map.current.on('load', () => {
+          window.mapboxMapLoaded = true;
+        });
+
+        return () => {
+          if (map.current) {
+            map.current.remove();
+            map.current = null;
+          }
+        };
+      }, []);
+
+      // Add markers
+      React.useEffect(() => {
+        if (!map.current || !window.mapboxMapLoaded) return;
+
+        // Remove existing markers
+        document.querySelectorAll('[data-testid^="map-marker-"]').forEach(el => {
+          if (el._marker) el._marker.remove();
+          el.remove();
+        });
+
+        filteredProperties.forEach(property => {
+          const el = document.createElement('div');
+          el.setAttribute('data-testid', `map-marker-${property.id}`);
+          el.className = 'marker';
+          el.style.width = '30px';
+          el.style.height = '30px';
+          el.style.backgroundColor = highlightedPropertyId === property.id ? '#2196F3' : '#3f51b5';
+          el.style.borderRadius = '50%';
+          el.style.cursor = 'pointer';
+          el.style.display = 'flex';
+          el.style.alignItems = 'center';
+          el.style.justifyContent = 'center';
+          el.style.color = 'white';
+          el.style.fontSize = '14px';
+          el.style.fontWeight = 'bold';
+          el.style.boxShadow = '0 2px 4px rgba(0,0,0,0.3)';
+
+          const marker = new mapboxgl.Marker(el)
+            .setLngLat([property.longitude, property.latitude])
+            .addTo(map.current);
+
+          el._marker = marker;
+          el.onclick = () => setHighlightedPropertyId(property.id);
+        });
+      }, [filteredProperties, highlightedPropertyId]);
+
+      const applyFilters = () => {
+        let filtered = properties;
+
+        // Price filter
+        filtered = filtered.filter(p => p.price >= priceMin * 1000 && p.price <= priceMax * 1000);
+
+        // Bedroom filter
+        if (bedroomFilter > 0) {
+          filtered = filtered.filter(p => p.bedrooms >= bedroomFilter);
+        }
+
+        // Location/radius filter
+        if (locationSearch && mapCenter) {
+          filtered = filterPropertiesByRadius(filtered, mapCenter[1], mapCenter[0], searchRadius);
+        }
+
+        setFilteredProperties(filtered);
+      };
+
+      const handleLocationSearch = (value) => {
+        setLocationSearch(value);
+        const cities = [...new Set(properties.map(p => p.city))];
+        const filtered = cities.filter(city =>
+          city.toLowerCase().includes(value.toLowerCase())
+        );
+        setSuggestions(filtered);
+      };
+
+      const handleSelectSuggestion = (city) => {
+        setLocationSearch(city);
+        setSuggestions([]);
+
+        // Find center of city
+        const cityProperties = properties.filter(p => p.city === city);
+        if (cityProperties.length > 0) {
+          const avgLat = cityProperties.reduce((sum, p) => sum + p.latitude, 0) / cityProperties.length;
+          const avgLon = cityProperties.reduce((sum, p) => sum + p.longitude, 0) / cityProperties.length;
+          setMapCenter([avgLon, avgLat]);
+          if (map.current) {
+            map.current.flyTo({ center: [avgLon, avgLat], zoom: 12 });
+          }
+        }
+      };
+
+      const handleSaveSearch = () => {
+        const searchState = {
+          locationSearch,
+          searchRadius,
+          priceMin,
+          priceMax,
+          bedroomFilter,
+          mapCenter,
+          mapZoom
+        };
+        setSavedSearches([...savedSearches, searchState]);
+        alert('Search saved!');
+      };
+
+      const handleLoadSearch = (search) => {
+        setLocationSearch(search.locationSearch);
+        setSearchRadius(search.searchRadius);
+        setPriceMin(search.priceMin);
+        setPriceMax(search.priceMax);
+        setBedroomFilter(search.bedroomFilter);
+        setMapCenter(search.mapCenter);
+        setMapZoom(search.mapZoom);
+        setCurrentView('properties');
+
+        if (map.current) {
+          map.current.flyTo({ center: search.mapCenter, zoom: search.mapZoom });
+        }
+      };
+
+      const handleDeleteSearch = (idx) => {
+        setSavedSearches(savedSearches.filter((_, i) => i !== idx));
+      };
+
+      if (currentView === 'detail' && selectedProperty) {
+        return (
+          <PropertyDetail
+            property={selectedProperty}
+            amenities={amenities}
+            onBack={() => setCurrentView('properties')}
+          />
+        );
+      }
+
+      if (currentView === 'saved') {
+        return (
+          <SavedSearches
+            searches={savedSearches}
+            onLoadSearch={handleLoadSearch}
+            onDeleteSearch={handleDeleteSearch}
+            onBack={() => setCurrentView('properties')}
+          />
+        );
+      }
+
+      return (
+        <div className="properties-page">
+          <div className="navbar">
+            <h1>🏘️ Property Finder</h1>
+            <div className="nav-buttons">
+              <button
+                data-testid="view-saved-button"
+                onClick={() => setCurrentView('saved')}
+              >
+                💾 Saved Searches ({savedSearches.length})
+              </button>
+            </div>
+          </div>
+
+          <div className="filters">
+            <div className="filter-group">
+              <label>Search by Location</label>
+              <input
+                type="text"
+                data-testid="location-autocomplete"
+                placeholder="Type city name..."
+                value={locationSearch}
+                onChange={(e) => handleLocationSearch(e.target.value)}
+              />
+              {suggestions.length > 0 && (
+                <div className="autocomplete-dropdown">
+                  {suggestions.map((suggestion, idx) => (
+                    <div
+                      key={idx}
+                      data-testid={`autocomplete-suggestion-${idx}`}
+                      onClick={() => handleSelectSuggestion(suggestion)}
+                      style={{
+                        padding: '10px',
+                        borderBottom: '1px solid #eee',
+                        cursor: 'pointer',
+                        backgroundColor: '#f9f9f9'
+                      }}
+                    >
+                      {suggestion}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="filter-group">
+              <label>Search Radius (km)</label>
+              <input
+                type="range"
+                data-testid="search-radius-slider"
+                min="1"
+                max="50"
+                value={searchRadius}
+                onChange={(e) => setSearchRadius(parseInt(e.target.value))}
+              />
+              <span>{searchRadius} km</span>
+            </div>
+
+            <div className="filter-group">
+              <label>Min Price ($k)</label>
+              <input
+                type="number"
+                data-testid="price-min-input"
+                value={priceMin}
+                onChange={(e) => setPriceMin(parseInt(e.target.value))}
+              />
+            </div>
+
+            <div className="filter-group">
+              <label>Max Price ($k)</label>
+              <input
+                type="number"
+                data-testid="price-max-input"
+                value={priceMax}
+                onChange={(e) => setPriceMax(parseInt(e.target.value))}
+              />
+            </div>
+
+            <div className="filter-group">
+              <label>Min Bedrooms</label>
+              <select
+                data-testid="bedrooms-select"
+                value={bedroomFilter}
+                onChange={(e) => setBedroomFilter(parseInt(e.target.value))}
+              >
+                <option value="0">Any</option>
+                <option value="1">1+</option>
+                <option value="2">2+</option>
+                <option value="3">3+</option>
+                <option value="4">4+</option>
+              </select>
+            </div>
+
+            <div className="filter-group">
+              <button
+                data-testid="apply-filters-button"
+                onClick={applyFilters}
+                style={{
+                  padding: '10px',
+                  backgroundColor: '#4CAF50',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  fontWeight: 'bold'
+                }}
+              >
+                🔍 Apply Filters
+              </button>
+              <button
+                data-testid="save-search-button"
+                onClick={handleSaveSearch}
+                style={{
+                  padding: '10px',
+                  backgroundColor: '#2196F3',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  fontWeight: 'bold',
+                  marginTop: '5px'
+                }}
+              >
+                💾 Save Search
+              </button>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+            <div
+              data-testid="map-container"
+              ref={mapContainer}
+              style={{ flex: 1, minHeight: '0' }}
+            />
+
+            <div
+              data-testid="properties-container"
+              style={{
+                width: '350px',
+                overflow: 'auto',
+                borderLeft: '1px solid #ddd',
+                padding: '10px',
+                backgroundColor: 'white'
+              }}
+            >
+              <h2 style={{ marginBottom: '15px' }}>
+                Properties ({filteredProperties.length})
+              </h2>
+              {filteredProperties.map(property => (
+                <PropertyCard
+                  key={property.id}
+                  property={property}
+                  onSelect={(p) => {
+                    setSelectedProperty(p);
+                    setCurrentView('detail');
+                  }}
+                  isHighlighted={highlightedPropertyId === property.id}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
